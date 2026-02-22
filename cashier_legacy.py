@@ -269,12 +269,12 @@ def backup_data():
 
     print("Резервная копия создана: backup.txt")
 
-
+SEPARATOR_WIDTH = 50
 def show_main_menu():
     while True:
-        print("\n" + "=" * 50)
+        print("\n" + "=" * SEPARATOR_WIDTH)
         print("АРМ КАССИРА - ГЛАВНОЕ МЕНЮ")
-        print("=" * 50)
+        print("=" * SEPARATOR_WIDTH)
         print("1 - Добавить товар")
         print("2 - Оформить продажу")
         print("3 - Показать продажи за дату")
@@ -282,7 +282,7 @@ def show_main_menu():
         print("5 - Загрузить тестовые данные")
         print("6 - Создать резервную копию")
         print("7 - Выход")
-        print("=" * 50)
+        print("=" * SEPARATOR_WIDTH)
 
         choice = input("Выберите действие (1-7): ")
 
