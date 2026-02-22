@@ -190,13 +190,13 @@ def generate_report():
 
     elif choice == "3":
         print("\n=== Отчет по продажам ===")
-        dates = {}
+        sales_by_date = {}
         for sale in data_sales:
-            if sale["date"] not in dates:
-                dates[sale["date"]] = 0
-            dates[sale["date"]] += sale["quantity"] * sale["price"]
+            if sale["date"] not in sales_by_date:
+                sales_by_date[sale["date"]] = 0
+            sales_by_date[sale["date"]] += sale["quantity"] * sale["price"]
 
-        for date, total in dates.items():
+        for date, total in sales_by_date.items():
             print(f"{date}: {total} руб.")
     else:
         print("Неверный выбор")
