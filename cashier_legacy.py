@@ -8,6 +8,22 @@ current_product_id = 1
 current_sale_id = 1
 current_user = "admin"
 
+SEPARATOR_WIDTH = 50
+
+
+def find_product_by_id(product_id: int):
+    for prod in data_products:
+        if prod["id"] == product_id:
+            return prod
+    return None
+
+
+def find_client_by_id(client_id: int):
+    for client in data_clients:
+        if client["id"] == client_id:
+            return client
+    return None
+
 
 def show_sales_for_date():
     date = input("Введите дату (ДД.ММ.ГГГГ): ")
@@ -15,17 +31,11 @@ def show_sales_for_date():
     print(f"\nПродажи за {date}:")
     for sale in data_sales:
         if sale["date"] == date:
-            product_name = "Неизвестно"
-            for prod in data_products:
-                if prod["id"] == sale["product_id"]:
-                    product_name = prod["name"]
-                    break
+            product = find_product_by_id(sale["product_id"])
+            product_name = product["name"] if product else "Неизвестно"
 
-            client_name = "Неизвестно"
-            for cl in data_clients:
-                if cl["id"] == sale["client_id"]:
-                    client_name = cl["name"]
-                    break
+            client = find_client_by_id(sale["client_id"])
+            client_name = client["name"] if client else "Неизвестно"
 
             print(
                 f" {product_name} - {sale['quantity']} шт. - {sale['price']} руб. - Клиент: {client_name}"
@@ -58,7 +68,7 @@ def add_new_product():
 
 
 def process_sale():
-    global current_sale_id
+    global current_sale_id, current_client_id
 
     print("\nДоступные товары:")
     for prod in data_products:
@@ -67,12 +77,7 @@ def process_sale():
         )
 
     product_id = int(input("\nВыберите ID товара: "))
-
-    selected_product = None
-    for prod in data_products:
-        if prod["id"] == product_id:
-            selected_product = prod
-            break
+    selected_product = find_product_by_id(product_id)
 
     if not selected_product:
         print("Товар не найден!")
@@ -103,8 +108,8 @@ def process_sale():
         if not found:
             print("Клиент не найден")
             return
+
     elif client_choice == "2":
-        global current_client_id
         name = input("Имя клиента: ")
         phone = input("Телефон: ")
         new_client = {
@@ -120,9 +125,7 @@ def process_sale():
     else:
         client_id = 0
 
-    from datetime import datetime
-
-    current_date = datetime.now().strftime("%d.%m.%Y")
+    current_date = datetime.datetime.now().strftime("%d.%m.%Y")
 
     new_sale = {
         "id": current_sale_id,
@@ -136,16 +139,14 @@ def process_sale():
 
     data_sales.append(new_sale)
 
-    for prod in data_products:
-        if prod["id"] == product_id:
-            prod["in_stock"] -= quantity
-            break
+    # Списание со склада (как в исходном поведении)
+    selected_product["in_stock"] -= quantity
 
+    # Обновление статистики клиента
     if client_id != 0:
-        for client in data_clients:
-            if client["id"] == client_id:
-                client["total_purchases"] += quantity * selected_product["price"]
-                break
+        client = find_client_by_id(client_id)
+        if client:
+            client["total_purchases"] += quantity * selected_product["price"]
 
     current_sale_id += 1
 
@@ -269,7 +270,7 @@ def backup_data():
 
     print("Резервная копия создана: backup.txt")
 
-SEPARATOR_WIDTH = 50
+
 def show_main_menu():
     while True:
         print("\n" + "=" * SEPARATOR_WIDTH)
@@ -303,6 +304,7 @@ def show_main_menu():
             break
         else:
             print("Неверный выбор! Попробуйте еще раз.")
+
 
 if __name__ == "__main__":
     print("Загрузка системы учета продаж...")

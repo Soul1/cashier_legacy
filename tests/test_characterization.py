@@ -8,6 +8,30 @@ def reload_legacy():
     return importlib.reload(cashier_legacy)
 
 
+def test_process_sale_decrements_stock_and_creates_sale(monkeypatch):
+    legacy = reload_legacy()
+    legacy.load_test_data()
+
+    # товар 1: in_stock = 100, цена = 80.0
+    inputs = iter([
+        "1",  # product_id
+        "3",  # quantity
+        "3"  # client_choice (без клиента)
+    ])
+    monkeypatch.setattr("builtins.input", lambda _: next(inputs))
+
+    before_stock = legacy.find_product_by_id(1)["in_stock"]
+    before_sales = len(legacy.data_sales)
+
+    legacy.process_sale()
+
+    after_stock = legacy.find_product_by_id(1)["in_stock"]
+    after_sales = len(legacy.data_sales)
+
+    assert after_sales == before_sales + 1
+    assert after_stock == before_stock - 3
+
+
 def test_load_test_data_populates_expected_counts():
     legacy = reload_legacy()
     legacy.load_test_data()
