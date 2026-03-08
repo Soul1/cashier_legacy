@@ -1,4 +1,5 @@
 import datetime
+import os
 
 data_products = []
 data_clients = []
@@ -9,6 +10,43 @@ current_sale_id = 1
 current_user = "admin"
 
 SEPARATOR_WIDTH = 50
+ENABLE_ACTION_LOGGING = os.getenv("ENABLE_ACTION_LOGGING") == "1"
+
+
+class ActionLogger:
+    def log(self, action, details=""):
+        raise NotImplementedError
+
+
+class FileActionLogger(ActionLogger):
+    def __init__(self, log_file="cashier.log"):
+        self.log_file = log_file
+
+    def log(self, action, details=""):
+        timestamp = datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+        with open(self.log_file, "a", encoding="utf-8") as f:
+            f.write(f"[{timestamp}] {action} | {details}\n")
+
+
+class NullActionLogger(ActionLogger):
+    def log(self, action, details=""):
+        pass
+
+
+logger = NullActionLogger()
+
+
+def configure_default_logger():
+    global logger
+    if ENABLE_ACTION_LOGGING:
+        logger = FileActionLogger("cashier.log")
+    else:
+        logger = NullActionLogger()
+
+
+def configure_logger(new_logger):
+    global logger
+    logger = new_logger
 
 
 def find_product_by_id(product_id: int):
@@ -65,6 +103,7 @@ def add_new_product():
     current_product_id += 1
 
     print(f"Товар добавлен. ID: {new_product['id']}")
+    logger.log("ADD_PRODUCT", f"id={new_product['id']}, name={name}, category={category}")
 
 
 def process_sale():
@@ -80,11 +119,16 @@ def process_sale():
     selected_product = find_product_by_id(product_id)
 
     if not selected_product:
+        logger.log("PROCESS_SALE_ERROR", f"product_id={product_id} not found")
         print("Товар не найден!")
         return
 
     quantity = int(input("Количество: "))
     if quantity > selected_product["in_stock"]:
+        logger.log(
+            "PROCESS_SALE_ERROR",
+            f"product_id={product_id}, quantity={quantity}, reason=not_enough_stock",
+        )
         print("Недостаточно на складе!")
         return
 
@@ -106,6 +150,7 @@ def process_sale():
                 print(f"Найден клиент: {client['name']}")
                 break
         if not found:
+            logger.log("PROCESS_SALE_ERROR", f"client_phone={phone} not found")
             print("Клиент не найден")
             return
 
@@ -122,6 +167,7 @@ def process_sale():
         client_id = current_client_id
         current_client_id += 1
         print("Клиент добавлен")
+        logger.log("ADD_CLIENT", f"id={client_id}, name={name}, phone={phone}")
     else:
         client_id = 0
 
@@ -138,11 +184,8 @@ def process_sale():
     }
 
     data_sales.append(new_sale)
-
-    # Списание со склада (как в исходном поведении)
     selected_product["in_stock"] -= quantity
 
-    # Обновление статистики клиента
     if client_id != 0:
         client = find_client_by_id(client_id)
         if client:
@@ -151,6 +194,10 @@ def process_sale():
     current_sale_id += 1
 
     total = quantity * selected_product["price"]
+    logger.log(
+        "PROCESS_SALE",
+        f"sale_id={new_sale['id']}, product_id={product_id}, quantity={quantity}, client_id={client_id}, total={total}",
+    )
     print(f"\nПродажа оформлена! Сумма: {total} руб.")
 
 
@@ -175,6 +222,7 @@ def generate_report():
             print(f" Остаток: {prod['in_stock']} шт.")
             print(f" Продано всего: {total_sold} шт.")
             print()
+        logger.log("GENERATE_REPORT", "type=products")
 
     elif choice == "2":
         print("\n=== Отчет по клиентам ===")
@@ -188,6 +236,7 @@ def generate_report():
             print(f" Всего покупок на сумму: {client['total_purchases']} руб.")
             print(f" Количество покупок: {len(client_sales)}")
             print()
+        logger.log("GENERATE_REPORT", "type=clients")
 
     elif choice == "3":
         print("\n=== Отчет по продажам ===")
@@ -199,12 +248,14 @@ def generate_report():
 
         for date, total in sales_by_date.items():
             print(f"{date}: {total} руб.")
+        logger.log("GENERATE_REPORT", "type=sales")
     else:
         print("Неверный выбор")
+        logger.log("GENERATE_REPORT_ERROR", f"invalid_choice={choice}")
 
 
 def load_test_data():
-    global current_product_id, current_client_id
+    global current_product_id, current_client_id, current_sale_id
 
     test_products = [
         {"id": 1, "name": "Молоко", "category": "Молочные", "price": 80.0, "in_stock": 100},
@@ -239,13 +290,20 @@ def load_test_data():
         },
     ]
 
+    data_products.clear()
+    data_clients.clear()
+    data_sales.clear()
+
     data_products.extend(test_products)
     data_clients.extend(test_clients)
     data_sales.extend(test_sales)
 
     current_product_id = 5
     current_client_id = 3
+    current_sale_id = 3
+
     print("Тестовые данные загружены!")
+    logger.log("LOAD_TEST_DATA", "products=4, clients=2, sales=2")
 
 
 def backup_data():
@@ -269,6 +327,7 @@ def backup_data():
             )
 
     print("Резервная копия создана: backup.txt")
+    logger.log("BACKUP_DATA", "backup.txt created")
 
 
 def show_main_menu():
@@ -301,14 +360,18 @@ def show_main_menu():
             backup_data()
         elif choice == "7":
             print("Выход из программы...")
+            logger.log("EXIT", "user exited program")
             break
         else:
             print("Неверный выбор! Попробуйте еще раз.")
+            logger.log("MENU_ERROR", f"invalid_choice={choice}")
 
 
 if __name__ == "__main__":
+    configure_default_logger()
     print("Загрузка системы учета продаж...")
     print("Версия: 1.0 (2005)")
     print("Автор: Сидоров И.И.")
     print()
+    logger.log("START", f"user={current_user}")
     show_main_menu()
